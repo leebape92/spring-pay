@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>커피 주문 - 메뉴 목록</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 450px; margin: 0 auto; background-color: #f8f9fa; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #eee; }
+        .menu-item:last-child { border-bottom: none; }
+        button { border: none; padding: 10px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .btn-select { background-color: #2b2b2b; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>☕ 커피 메뉴 선택</h2>
+        <div class="menu-item">
+            <span>아메리카노 (4,000원)</span>
+            <button class="btn-select" data-name="아메리카노" data-price="4000">선택</button>
+        </div>
+        <div class="menu-item">
+            <span>카페라떼 (4,500원)</span>
+            <button class="btn-select" data-name="카페라떼" data-price="4500">선택</button>
+        </div>
+        <div class="menu-item">
+            <span>바닐라 라떼 (5,000원)</span>
+            <button class="btn-select" data-name="바닐라 라떼" data-price="5000">선택</button>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            $('.btn-select').click(function() {
+                let name = $(this).data('name');
+                let price = $(this).data('price');
+
+                // URL 파라미터를 담아 detail.html 페이지로 이동
+                location.href = `detail.html?name=${encodeURIComponent(name)}&price=${price}`;
+            });
+        });
+    </script>
+</body>
+</html>

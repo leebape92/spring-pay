@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>채널 결제 승인 처리 중</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        .loading { font-size: 20px; color: #333; }
+        .result-box { display: none; border: 1px solid #ccc; padding: 20px; width: 350px; margin: 0 auto; text-align: left; border-radius: 8px; }
+        .error-title { color: #f04452; }
+        .success-title { color: #3182f6; }
+    </style>
+
+    <!-- 제이쿼리 라이브러리 -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+    <h1>결제 승인 처리</h1>
+
+    <!-- 1. 승인 처리 중 표시 -->
+    <div id="loading" class="loading">
+        <h2>🔄 결제 승인 처리 중입니다. 잠시만 기다려주세요...</h2>
+    </div>
+
+    <!-- 2. 승인 완료/실패 결과 표시 -->
+    <div id="result" class="result-box">
+        <h2 id="resultTitle" class="success-title">🎉 결제가 완료되었습니다!</h2>
+        <p id="resultMsg" style="color: #666; font-size: 14px;"></p>
+        <hr>
+        <p><b>주문번호:</b> <span id="resOrderNo">-</span></p>
+        <p><b>결제상태:</b> <span id="resStatus">-</span></p>
+        <p><b>결제수단:</b> <span id="resPayMethod">-</span></p>
+        <br>
+        <a href="/channel/pay" style="display: block; text-align: center;">메인으로 이동</a>
+    </div>
+
+    <script>
+    $(document).ready(function() {
+    	debugger;
+        // 1. URL 쿼리 파라미터 파싱
+        const urlParams = new URLSearchParams(window.location.search);
+        const status = urlParams.get('status');
+        const orderNo = urlParams.get('orderNo');
+        const payMethod = urlParams.get('payMethod');
+        const bankCode = urlParams.get('bankCode');
+
+        // 2. 필수 파라미터 조건 검증 (orderNo와 status 존재 확인)
+        if (orderNo && status) {
+            $.ajax({
+                url: '/tosspay/internal/payment/approve',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    orderNo: orderNo,
+                    status: status,
+                    payMethod: payMethod,
+                    bankCode: bankCode
+                }),
+                success: function(response) {
+                    if (response.success) {
+                        renderSuccess(response.orderNo || orderNo, response.status || status, payMethod);
+                    } else {
+                        renderFailure("결제 승인 실패", response.message || "결제 검증에 실패했습니다.");
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error("Ajax Error:", error);
+                    renderFailure("오류 발생", "결제 상태 확인 중 문제가 발생했습니다.");
+                }
+            });
+        } else {
+            renderFailure("잘못된 접근입니다.", "결제 정보가 올바르지 않습니다.");
+        }
+    });
+
+    // 성공 처리 UI 함수
+    function renderSuccess(orderNo, status, payMethod) {
+        $('#loading').hide();
+        $('#result').show();
+
+        $('#resultTitle').removeClass('error-title').addClass('success-title').text('🎉 결제가 최종 완료되었습니다!');
+        $('#resultMsg').text('성공적으로 결제가 처리되었습니다.');
+        $('#resOrderNo').text(orderNo);
+        $('#resStatus').text(status);
+        $('#resPayMethod').text(payMethod || 'TOSS_PAY');
+    }
+
+    // 실패 처리 UI 함수
+    function renderFailure(title, message) {
+        $('#loading').hide();
+        $('#result').show();
+
+        $('#resultTitle').removeClass('success-title').addClass('error-title').text('✕ ' + title);
+        $('#resultMsg').text(message);
+        $('#resOrderNo').text('-');
+        $('#resStatus').text('실패');
+        $('#resPayMethod').text('-');
+    }
+    </script>
+</body>
+</html>

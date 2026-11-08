@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/pay?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: junho
+    password: "12341!"
+
+kakaopay:
+  secret-key: "DEV3681E985478DDDE2CE91656864FAFC7B18C9A" # 개발자센터에서 발급받은 Secret key(dev)
+
+tosspay:
+  api-key: "sk_test_w5lNQylNqa5lNQe013Nq"

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>주문 및 결제 페이지</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 40px; }
+        .card { max-width: 450px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; color: #333; text-align: center; }
+        .order-info { border-top: 1px solid #eee; border-bottom: 1px solid #eee; padding: 15px 0; margin: 20px 0; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .info-row:last-child { margin-bottom: 0; }
+        .total-price { font-size: 1.2em; font-weight: bold; color: #e53935; }
+        .btn-kakaopay {
+            width: 100%; background-color: #FEE500; color: #191919; border: none;
+            padding: 15px; font-size: 16px; font-weight: bold; border-radius: 8px;
+            cursor: pointer; transition: background-color 0.2s;
+        }
+        .btn-kakaopay:hover { background-color: #E6CF00; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>주문 상품 확인</h2>
+    
+    <div class="order-info">
+        <div class="info-row">
+            <span>상품명</span>
+            <span><b>이준호 샌드위치</b></span>
+        </div>
+        <div class="info-row">
+            <span>수량</span>
+            <span>1 개</span>
+        </div>
+        <div class="info-row">
+            <span>결제 금액</span>
+            <span class="total-price">4,500 원</span>
+        </div>
+    </div>
+
+    <!-- 버튼을 클릭하면 자바스크립트로 준비 API 호출 -->
+    <button type="button" class="btn-kakaopay" onclick="requestKakaoPay()">
+        카카오페이로 결제하기
+    </button>
+</div>
+
+<script>
+function requestKakaoPay() {
+    // 백엔드의 결제 준비 API 호출
+    fetch('/kakaopay/internal/ready', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        // [수정] body를 fetch 옵션 객체 { } 내부에 바르게 위치시킵니다.
+        body: JSON.stringify({
+            cid: "TC0ONETIME",
+            partner_order_id: "1001",
+            partner_user_id: "gorany",
+            item_name: "테스트 상품",
+            quantity: 1,
+            total_amount: 10000,
+            tax_free_amount: 0,
+            approval_url: "http://localhost:8080/kakaopay/success",
+            cancel_url: "http://localhost:8080/kakaopay/cancel",
+            fail_url: "http://localhost:8080/kakaopay/fail"
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('결제 준비 중 오류가 발생했습니다.');
+        }
+        return response.json();
+    })
+    .then(data => {
+        // 백엔드에서 반환받은 카카오페이 결제 URL로 브라우저 이동
+        if (data.next_redirect_pc_url) {
+            location.href = data.next_redirect_pc_url;
+        } else {
+            alert('결제 URL을 불러오지 못했습니다.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('결제 요청 실패');
+    });
+}
+</script>
+
+</body>
+</html>

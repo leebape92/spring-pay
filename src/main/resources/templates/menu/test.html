@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주문 및 결제</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #f5f7fa; color: #333; padding: 20px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 500px; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }
+    h2 { font-size: 18px; margin-bottom: 16px; border-bottom: 2px solid #eee; padding-bottom: 8px; }
+
+    /* 상품 목록 */
+    .product-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .product-item { display: flex; align-items: center; justify-content: space-between; padding: 14px; border: 2px solid #e5e8eb; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+    .product-item.active { border-color: #3182f6; background-color: #f0f7ff; }
+    .product-info { display: flex; flex-direction: column; }
+    .product-name { font-weight: 600; font-size: 15px; }
+    .product-price { font-size: 14px; color: #6b7684; margin-top: 4px; }
+
+    /* 결제 수단 */
+    .pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+    .pay-btn { padding: 12px 8px; font-size: 14px; font-weight: 600; text-align: center; border: 1px solid #e5e8eb; border-radius: 8px; background: #fff; cursor: pointer; transition: all 0.2s; }
+    .pay-btn.active { border-color: #3182f6; color: #3182f6; background-color: #f0f7ff; }
+
+    /* 신용카드 정보 입력 영역 */
+    .card-info-form { background-color: #f8f9fa; border: 1px solid #e5e8eb; border-radius: 8px; padding: 16px; margin-bottom: 24px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #4e5968; }
+    .form-group input, .form-group select { width: 100%; padding: 10px; font-size: 14px; border: 1px solid #d1d6db; border-radius: 6px; outline: none; background: #fff; }
+    .form-group input:focus, .form-group select:focus { border-color: #3182f6; }
+    .form-row { display: flex; gap: 10px; }
+    .form-row .form-group { flex: 1; }
+
+    /* 총 결제 금액 및 결제 버튼 */
+    .total-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; font-size: 16px; font-weight: 600; }
+    .total-price { color: #3182f6; font-size: 20px; }
+    .submit-btn { width: 100%; padding: 16px; background-color: #3182f6; color: #fff; font-size: 16px; font-weight: 700; border: none; border-radius: 8px; cursor: pointer; }
+    .submit-btn:hover { background-color: #1b64da; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>1. 상품 선택</h2>
+    <div class="product-list">
+      <div class="product-item active" data-id="PROD_001" data-price="129000">
+        <div class="product-info">
+          <span class="product-name">개발자 기계식 키보드</span>
+          <span class="product-price">129,000원</span>
+        </div>
+        <input type="radio" name="product" checked />
+      </div>
+
+      <div class="product-item" data-id="PROD_002" data-price="59000">
+        <div class="product-info">
+          <span class="product-name">무소음 버티컬 마우스</span>
+          <span class="product-price">59,000원</span>
+        </div>
+        <input type="radio" name="product" />
+      </div>
+
+      <div class="product-item" data-id="PROD_003" data-price="389000">
+        <div class="product-info">
+          <span class="product-name">4K C-Type 모니터 27인치</span>
+          <span class="product-price">389,000원</span>
+        </div>
+        <input type="radio" name="product" />
+      </div>
+    </div>
+
+    <h2>2. 결제 수단 선택</h2>
+    <!-- [수정] data-pay-type 속성을 명확한 영문 Enum 키값으로 변경 -->
+    <div class="pay-methods">
+      <button type="button" class="pay-btn active" data-pay-type="CARD">신용/체크카드</button>
+      <button type="button" class="pay-btn" data-pay-type="KAKAOPAY">카카오페이</button>
+      <button type="button" class="pay-btn" data-pay-type="TOSSPAY">토스페이</button>
+    </div>
+
+    <!-- 카드 정보 입력 -->
+    <div class="card-info-form" id="cardForm">
+      <div class="form-group">
+        <label for="cardCompany">카드회사</label>
+        <select id="cardCompany">
+          <option value="">카드사를 선택하세요</option>
+          <option value="01">신한카드</option>
+          <option value="02">국민카드</option>
+          <option value="03">현대카드</option>
+          <option value="04">삼성카드</option>
+          <option value="05">롯데카드</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="cardNumber">카드번호</label>
+        <input type="text" id="cardNumber" placeholder="'-' 없이 입력 (16자리)" maxlength="16" />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cardExpiry">유효기간 (MM/YY)</label>
+          <input type="text" id="cardExpiry" placeholder="MM/YY" maxlength="5" />
+        </div>
+        <div class="form-group">
+          <label for="cardHolderName">소유자 이름</label>
+          <input type="text" id="cardHolderName" placeholder="홍길동" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cardPw">비밀번호 앞 2자리</label>
+          <input type="password" id="cardPw" placeholder="**" maxlength="2" />
+        </div>
+        <div class="form-group">
+          <label for="installment">할부개월</label>
+          <select id="installment">
+            <option value="0">일시불</option>
+            <option value="2">2개월</option>
+            <option value="3">3개월</option>
+            <option value="6">6개월</option>
+            <option value="12">12개월</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="total-container">
+      <span>총 결제금액</span>
+      <span class="total-price" id="displayTotal">129,000원</span>
+    </div>
+
+    <button type="button" class="submit-btn" id="btnPay">결제하기</button>
+  </div>
+
+  <script>
+    $(document).ready(function() {
+
+      // 1. 상품 선택
+      $('.product-item').on('click', function() {
+        $('.product-item').removeClass('active');$('input[name="product"]').prop('checked', false);
+
+        $(this).addClass('active');$(this).find('input[name="product"]').prop('checked', true);
+
+        const price = $(this).data('price');$('#displayTotal').text(price.toLocaleString() + '원');
+      });
+
+      // 2. 결제수단 선택
+      $('.pay-btn').on('click', function() {
+        $('.pay-btn').removeClass('active');$(this).addClass('active');
+
+        const payType = $(this).data('pay-type');
+        if (payType === 'CARD') {
+          $('#cardForm').slideDown(200);
+        } else {
+          $('#cardForm').slideUp(200);
+        }
+      });
+
+      // 3. crdApAmt  버튼 클릭
+      $('#btnPay').on('click', function() {
+        const $selectedProduct =$('.product-item.active');
+        const productId = $selectedProduct.data('id');
+        const crdApAmt = $selectedProduct.data('price'); //카드승인금액
+        const payType = $('.pay-btn.active').data('pay-type');
+        
+
+        // 결제 타입별 API 엔드포인트 및 Payload 분기 처리
+        let apiUrl = '';
+        let requestPayload = {};
+		
+        
+        // 카드결제 호출
+        if (payType === 'CARD') {
+          apiUrl = '/card/payment/process';
+          
+          const cardCompany = $('#cardCompany').val();
+          const cardNumber = $('#cardNumber').val().trim();
+          const cardExpiry = $('#cardExpiry').val().trim();
+          const cardHolderName = $('#cardHolderName').val().trim();
+          const cardPw = $('#cardPw').val().trim();
+          const installment = parseInt($('#installment').val(), 10);
+
+//           if (!cardCompany || !cardNumber || !cardExpiry || !cardHolderName || !cardPw) {
+//             alert('카드 정보를 모두 올바르게 입력해주세요.');
+//             return;
+//           }
+
+//           if (cardPw.length !== 2) {
+//             alert('카드 비밀번호 앞 2자리를 올바르게 입력해주세요.');
+//             return;
+//           }
+
+          // CardPaymentRequest DTO 매핑
+          requestPayload = {
+            productId: productId,
+            crdApAmt: crdApAmt,
+            cardCompany: cardCompany,
+            cardNumber: cardNumber,
+            cardExpiry: cardExpiry,
+            cardHolderName: cardHolderName,
+            cardPw: cardPw,
+            installmentMonths: installment
+          };
+		
+        // 카카오페이 결제 호출
+        } else if (payType === 'KAKAOPAY') {
+          apiUrl = '/api/payments/kakao';
+          
+          // KakaoPayRequest DTO 매핑 (준비/승인 단계에 필요한 기본 파라미터)
+          requestPayload = {
+            productId: productId,
+            amount: amount
+          };
+		
+        // 토스페이 결제 호출
+        } else if (payType === 'TOSSPAY') {
+          apiUrl = '/api/payments/toss';
+          
+          // TossPayRequest DTO 매핑
+          requestPayload = {
+            productId: productId,
+            amount: amount
+          };
+        }
+
+        // 백엔드 전용 API 호출
+        $.ajax({
+          url: apiUrl,
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify(requestPayload),
+          success: function(res) {
+            handlePaymentResult(payType, res);
+          },
+          error: function(err) {
+            console.error("결제 처리 실패:", err);
+            const errMsg = err.responseJSON && err.responseJSON.message 
+              ? err.responseJSON.message 
+              : "결제 요청 중 오류가 발생했습니다.";
+            alert(errMsg);
+          }
+        });
+      });
+
+      // 4. 결제 결과 핸들링
+      function handlePaymentResult(payType, res) {
+        if (payType === 'CARD') {
+          alert(`[카드 결제 완료]\n전표번호: ${res.slipNo}\n주문번호: ${res.orderId}`);
+          location.href = `/payment/complete?slipNo=${res.slipNo}`;
+        } else if (payType === 'KAKAOPAY' || payType === 'TOSSPAY') {
+          if (res.redirectUrl) {
+            // 카카오/토스 결제 준비 완료 -> PG 결제 페이지로 리다이렉트
+            location.href = res.redirectUrl;
+          } else {
+            alert("간편결제 페이지 이동 URL을 전달받지 못했습니다.");
+          }
+        }
+      }
+
+    });
+  </script>
+</body>
+</html>

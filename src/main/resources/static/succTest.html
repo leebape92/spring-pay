@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>채널 결제 승인 처리 중</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 100px; }
+        .loading { font-size: 20px; color: #333; }
+        .result-box { display: none; border: 1px solid #ccc; padding: 20px; display: inline-block; text-align: left; }
+    </style>
+</head>
+<body>
+	<h1>html호출 테스트</h1>
+    <!-- 1. 승인 처리 중 표시 -->
+    <div id="loading" class="loading">
+        <h2>🔄 결제 승인 처리 중입니다. 잠시만 기다려주세요...</h2>
+    </div>
+
+    <!-- 2. 승인 완료 결과 표시 -->
+    <div id="result" class="result-box" style="display: none;">
+        <h2 style="color: green;">🎉 결제가 최종 완료되었습니다!</h2>
+        <hr>
+        <p><b>상품명:</b> <span id="itemName"></span></p>
+        <p><b>결제 금액:</b> <span id="totalAmount"></span> 원</p>
+        <p><b>결제 TID:</b> <span id="tid"></span></p>
+        <p><b>승인 일시:</b> <span id="approvedAt"></span></p>
+        <br>
+        <a href="/channel/pay">메인으로 이동</a>
+    </div>
+
+	<script>
+	    // 1. URL의 Query Parameter(?pg_token=xxxx)에서 pg_token 추출
+	    const urlParams = new URLSearchParams(window.location.search);
+	    const pgToken = urlParams.get('pg_token');
+
+	    console.log("URL에서 추출한 pgToken:", pgToken);
+
+	    window.onload = function() {
+	        if (!pgToken) {
+	            alert('pg_token이 존재하지 않습니다.');
+	            return;
+	        }
+
+	        // 2. 백엔드 승인 API 호출
+	        // 백엔드 컨트롤러가 JSON 객체를 받아 처리할 수 있도록 JSON 형태로 전달하거나 
+	        // @RequestParam 구조라면 URL Query Parameter로 전달해야 합니다.
+	        
+	        // [방식 A] Query Parameter 형태로 전송 (추천)
+	        fetch('/kakaopay/internal/approve?pg_token=' + encodeURIComponent(pgToken), {
+	            method: 'POST'
+	        })
+	        
+	        /* 
+	        // [방식 B] 만약 백엔드 컨트롤러가 JSON 객체를 받는 @RequestBody DTO 구조라면 아래 방식 사용
+	        fetch('/kakaopay/internal/approve', {
+	            method: 'POST',
+	            headers: {
+	                'Content-Type': 'application/json'
+	            },
+	            body: JSON.stringify({ pgToken: pgToken })
+	        })
+	        */
+	        
+	        .then(response => {
+	            if (!response.ok) throw new Error('승인 실패');
+	            return response.json();
+	        })
+	        .then(data => {
+	            console.log("data:::", data);
+	            
+	            // 로딩 숨기고 결과 출력
+	            document.getElementById('loading').style.display = 'none';
+	            document.getElementById('result').style.display = 'inline-block';
+
+	            document.getElementById('itemName').innerText = data.item_name;
+	            document.getElementById('totalAmount').innerText = data.amount.total;
+	            document.getElementById('tid').innerText = data.tid;
+	            document.getElementById('approvedAt').innerText = data.approved_at;
+	        })
+	        .catch(error => {
+	            console.error(error);
+	            alert('결제 승인 중 오류가 발생했습니다.');
+	            location.href = '/channel/pay/fail';
+	        });
+	    };
+	</script>
+</body>
+</html>
