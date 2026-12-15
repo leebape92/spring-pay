@@ -14,145 +14,142 @@ import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+/**
+ * 외부 API(카카오페이, 토스페이 등) 호출용 RestClient 설정
+ *
+ * [요청 흐름] (실행 순서: 바깥 → 안쪽)
+ * RestClient → 인터셉터(패킷 로그) → BufferingClientHttpRequestFactory → HttpComponentsClientHttpRequestFactory → Apache CloseableHttpClient(커넥션 풀) → 서버
+ *
+ * [코드 작성 순서] (생성 순서: 안쪽 → 바깥)
+ * 각 객체가 앞에서 만든 객체를 감싸는 구조라서, 가장 안쪽(Apache 설정)부터 만들고 마지막에 RestClient 를 만듭니다.
+ *
+ * 왜 Apache HttpClient 를 직접 설정하나?
+ * - RestClient.create() 처럼 설정 없이 써도 동작은 합니다. 스프링이 클래스패스의 HTTP 라이브러리를 찾아 기본값으로 연결합니다.
+ *   (이 프로젝트는 httpclient5 의존성이 있어 Apache HttpClient 가 쓰이고, 없으면 JDK 내장 HttpClient 계열이 쓰입니다.)
+ * - 하지만 기본값은 커넥션 풀이 작고(전체 25개, 도메인당 5개) 타임아웃이 우리 서비스에 맞춰져 있지 않습니다.
+ * - 결제 API 는 "응답이 안 와서 스레드가 무한정 묶이는 상황"을 반드시 막아야 하므로 타임아웃과 풀을 직접 정합니다.
+ *
+ * 의존성: implementation 'org.apache.httpcomponents.client5:httpclient5'
+ */
 @Configuration
 public class RestClientConfig {
 
-	// RestClient 인터페이스를 이용하면 Java 또는 Apache HttpClient를 사용하지 않고 연결 가능하다
-	// 어떻게? -> JDK 내장 HttpURLConnection클래스의 SimpleClientHttpRequestFactory 사용
-//	RestClient restClient = RestClient.create();
-//	
-//	String result = restClient.get()
-//	        .uri("https://api.example.com/data")
-//	        .retrieve()
-//	        .body(String.class);
-	
-	// 근데 우리는 커넥션 풀, 타임아웃 설정을 해야하기 때문에 
-	// Java 또는 Apache HttpClient를 사용해야함
-	
-	
-//    @Bean
-//    public RestClient jdkRestClient() {
-//        // 1. JDK 내장 HttpClient 설정
-//        java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()
-//                .connectTimeout(Duration.ofSeconds(3))
-//                .version(java.net.http.HttpClient.Version.HTTP_2) // HTTP/2 기본 지원
-//                .build();
-//
-//        // 2. RequestFactory 생성 및 타임아웃 지정
-//        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
-//        factory.setReadTimeout(Duration.ofSeconds(5));
-//
-//        return RestClient.builder()
-//                .requestFactory(factory)
-//                .build();
-//    }
-    
-    
-    // 사용하기위해서는 의존성 추가 필요
-    // org.apache.httpcomponents.client5:httpclient5
 	@Bean
-    public RestClient restClient() {
-        // 1. 커넥션 타임아웃 전용 설정
-		// ConnectionConfig : 서버와 물리적인 소켓(Socket) 연결을 맺는 단계에서 필요한 네트워크 타임아웃 및 소켓 옵션을 정의하는 객체입니다.
-        // 2초 이상 비활성화된 커넥션은 재사용 시점에 서버 연결이 유효한지 검사 (Stale Check)
-        ConnectionConfig connectionConfig = ConnectionConfig.custom()
-                .setConnectTimeout(Timeout.ofSeconds(3)) // 연결(Connect) 타임아웃
-                .setValidateAfterInactivity(Timeout.ofSeconds(2))
-                .build();
+	public RestClient restClient() {
 
-        // 2. 응답(Response) 타임아웃 전용 설정 
-        // RequestConfig : 연결이 완료된 후 HTTP 요청을 주고받는 비즈니스 처리 단계에서의 실행 정책을 정의합니다.
-        // setConnectionRequestTimeout 추가이유
-        // 동시 요청이 몰려 커넥션 풀(MaxConnTotal=200)이 가득 차면, 뒤이어 들어오는 요청은 기존 커넥션이 반납될 때까지 대기(Wait)하게 됩니다.
-        // 대기 시간을 제한하지 않으면 요청 쓰레드가 무한정 대기 상태에 빠질 수 있습니다.
-        RequestConfig requestConfig = RequestConfig.custom()
-                .setResponseTimeout(Timeout.ofSeconds(5)) // 응답/Read 타임아웃
-                .setConnectionRequestTimeout(Timeout.ofSeconds(2)) //커넥션 풀에서 커넥션을 빌려오기까지 기다리는 최대 시간
-                .build();
+		// =============================================================================
+		// 1. ConnectionConfig : TCP 연결(소켓) 단계 설정
+		// =============================================================================
+		// - connectTimeout        : 상대 서버와 TCP 연결을 맺기까지 기다리는 최대 시간 (3초)
+		// - validateAfterInactivity: 2초 이상 쉬었던 커넥션을 다시 꺼낼 때 아직 살아있는지 검사 (Stale Check)
+		//                           → 상대 서버가 이미 끊은 커넥션으로 요청을 보내 실패하는 것을 줄임
+		ConnectionConfig connectionConfig = ConnectionConfig.custom()
+				.setConnectTimeout(Timeout.ofSeconds(3))
+				.setValidateAfterInactivity(Timeout.ofSeconds(2))
+				.build();
 
-        // 3. HTTP 커넥션 풀(Connection Pool)을 생성하고 관리하는 핵심 엔진입니다.
-        // HttpClientConnectionManager : 실제 생성된 커넥션 풀을 가리키는 인터페이스입니다.
-        // PoolingHttpClientConnectionManagerBuilder : 빌더 패턴을 통해 커넥션 풀을 안전하고 편리하게 구성하도록 도와줍니다.
-        HttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
-                .setMaxConnTotal(200)                  // 애플리케이션 전체에서 동시에 유지할 수 있는 최대 TCP 커넥션 개수를 제한하여 메모리 폭주를 방지합니다.
-                .setMaxConnPerRoute(50)                // 특정 IP/도메인(Route) 하나당 몰릴 수 있는 최대 커넥션 개수를 제한합니다. (특정 외부 API 병목이 전체 시스템으로 전이되는 것을 막음)
-                .setDefaultConnectionConfig(connectionConfig) // ConnectionConfig 주입!
-                .build();
-        
+		// =============================================================================
+		// 2. RequestConfig : 연결 이후 HTTP 요청/응답 단계 설정
+		// =============================================================================
+		// - responseTimeout          : 요청을 보낸 뒤 응답 데이터가 오기까지 기다리는 최대 시간 (5초, 흔히 말하는 Read Timeout)
+		// - connectionRequestTimeout : 커넥션 풀에서 커넥션을 빌려오기까지 기다리는 최대 시간 (2초)
+		//                              → 동시 요청이 몰려 풀이 가득 차면 뒤 요청은 반납을 기다리는데,
+		//                                이 값이 없으면 요청 스레드가 무한정 대기할 수 있음
+		RequestConfig requestConfig = RequestConfig.custom()
+				.setResponseTimeout(Timeout.ofSeconds(5))
+				.setConnectionRequestTimeout(Timeout.ofSeconds(2))
+				.build();
 
-        // 4. Apache CloseableHttpClient 생성
-        // Apache HttpClient의 최상위 로우레벨(Low-level) HTTP 클라이언트 실행체입니다.
-        // HttpClients: 다양한 옵션이 조합된 Apache 클라이언트를 빌드해 주는 팩토리/빌더 클래스입니다.
-        // CloseableHttpClient: 실제 HTTP 요청(execute())을 수행하는 객체로, 애플리케이션 종료 시 커넥션과 리소스를 해제(close())할 수 있는 자바 AutoCloseable 구조를 가집니다.
-        CloseableHttpClient apacheHttpClient = HttpClients.custom()
-                .setConnectionManager(connectionManager)
-                .setDefaultRequestConfig(requestConfig)
-                .evictIdleConnections(Timeout.ofSeconds(30)) // 상대서버에서 커넥션을 끊었지만 커넥션 풀은 그걸 모르는 경우가 있기 때문에 30초 이상 놀고 있는 커넥션은 풀에서 제거
-                .build();
-        
+		// =============================================================================
+		// 3. 커넥션 풀 (PoolingHttpClientConnectionManager)
+		// =============================================================================
+		// TCP 연결을 매번 새로 맺지 않고 재사용해서 연결 비용(3-way handshake, TLS handshake)을 줄입니다.
+		// - maxConnTotal   : 애플리케이션 전체에서 동시에 유지할 최대 커넥션 수 (200)
+		// - maxConnPerRoute: 도메인(Route) 하나당 최대 커넥션 수 (50)
+		//                    → 카카오가 느려져도 카카오용 커넥션은 50개까지만 묶여서, 토스 등 다른 API 호출에는 영향이 덜 감
+		// (Apache 기본값: 전체 25, 도메인당 5)
+		HttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+				.setMaxConnTotal(200)
+				.setMaxConnPerRoute(50)
+				.setDefaultConnectionConfig(connectionConfig) // 1번 설정 적용
+				.build();
 
-        // 5. Spring Boot 3.3 RestClient로 최종 연결
-        
-        // HttpComponentsClientHttpRequestFactory 스프링과 Apache HTTP를 이어주는 어댑터인데 파라미터값에 아무것도 넣지 않았는데?
-        // -> 클래스 내부에 Private HttpClient httpClient; 아파치 HTTP 선언 되어있음
-        // 아파치 기본 커넥션 풀 도메인당 커넥션 5개 -> 커넥션 설정 
-        // MaxConnPerRoute = 5
-        // MaxConnTotal = 25
-        
-        // HttpComponentsClientHttpRequestFactory : Apache의 CloseableHttpClient 엔진을 스프링 프레임워크가 이해할 수 있는 규격(ClientHttpRequestFactory)으로 변환해 주는 어댑터(Adapter)입니다.
-        // 이 어댑터 클래스가 중간에서 스프링의 HTTP 요청 명령을 받아서, 내부적으로 연결된 4번 Apache CloseableHttpClient에게 전달하고 응답을 다시 스프링 규격으로 바꿔주는 다리 역할을 합니다.
-        HttpComponentsClientHttpRequestFactory factory = 
-                new HttpComponentsClientHttpRequestFactory(apacheHttpClient);
-        
-        
-        // [수정 포인트]
-        // BufferingClientHttpRequestFactory로 factory를 감싸줍니다.
-        // 이렇게 하면 인터셉터에서 response.getBody()를 읽어도 스트림이 소모되지 않고 메모리에 캐싱되어
-        // 이후 본 로직에서도 응답 바디를 정상적으로 읽을 수 있습니다.
-        ClientHttpRequestFactory bufferingFactory = new BufferingClientHttpRequestFactory(factory);
-        
-        
-        return RestClient.builder()
-                .requestFactory(bufferingFactory)
-                // [중요 2] 만든 인터셉터를 등록해야 실제 통신 시 거쳐갑니다!
-                .requestInterceptor(new ClientHttpRequestInterceptorCustom())
-                .build();
-        
-        // ===================================================================================
-        // RestClient 설정 끝
-        // ===================================================================================
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        // 설정없이 호출되는 이유  RestClient restClient = new RestClient(); 버전도 예제 필요
-//        HttpComponentsClientHttpRequestFactory restTemplateRequestFactory = new HttpComponentsClientHttpRequestFactory();
-//        RestTemplate restTemplate = new RestTemplate(restTemplateRequestFactory);
-//        restTemplate.postForEntity(null, restTemplateRequestFactory, null);
-//        
-//        // 1. RequestFactory 생성 (기존과 동일)
-//        HttpComponentsClientHttpRequestFactory restClientRequestFactory = new HttpComponentsClientHttpRequestFactory();
-//        
-//        // 2. RestClient 빌더를 통해 requestFactory 등록
-//        RestClient restClient = RestClient.builder()
-//                .requestFactory(restClientRequestFactory)
-//                .build();
-//
-//        // 3. POST 요청 보내기 (기존 postForEntity 대응)
-//        ResponseEntity<Void> response = restClient.post()
-//                .uri("https://api.example.com/endpoint") // 요청 URL 지정
-//                .body(null)                   // 전송할 객체 (기존 코드의 request body)
-//                .retrieve()
-//                .toEntity(Void.class);
-//        
-//        
-//        return RestClient.builder()
-//                .requestFactory(factory)
-//                .build();
-    }
+		// =============================================================================
+		// 4. Apache CloseableHttpClient : 실제 HTTP 통신을 수행하는 엔진
+		// =============================================================================
+		// - evictIdleConnections: 30초 이상 사용되지 않은 커넥션은 백그라운드에서 풀에서 제거
+		//   → 상대 서버(또는 중간 방화벽/LB)가 몰래 끊은 커넥션이 풀에 계속 남아있는 것을 방지
+		CloseableHttpClient apacheHttpClient = HttpClients.custom()
+				.setConnectionManager(connectionManager)   // 3번 풀 적용
+				.setDefaultRequestConfig(requestConfig)    // 2번 설정 적용
+				.evictIdleConnections(Timeout.ofSeconds(30))
+				.build();
+
+		// =============================================================================
+		// 5. HttpComponentsClientHttpRequestFactory : 스프링 ↔ Apache 어댑터
+		// =============================================================================
+		// 스프링의 요청 규격(ClientHttpRequestFactory)을 Apache HttpClient 호출로 바꿔주는 다리 역할입니다.
+		// 참고: new HttpComponentsClientHttpRequestFactory() 처럼 인자 없이 만들면
+		//       내부에서 Apache 기본 HttpClient(기본 풀 25/5, 우리 타임아웃 미적용)를 만들어 씁니다.
+		//       그래서 위에서 만든 apacheHttpClient 를 직접 넘겨줍니다.
+		HttpComponentsClientHttpRequestFactory factory =
+				new HttpComponentsClientHttpRequestFactory(apacheHttpClient);
+
+		// =============================================================================
+		// 6. BufferingClientHttpRequestFactory : 응답 바디 재사용
+		// =============================================================================
+		// 응답 바디(InputStream)는 원래 한 번 읽으면 끝입니다.
+		// 인터셉터에서 로그용으로 먼저 읽으면 이후 .body(Xxx.class) 변환 때 빈 값이 됩니다.
+		// 이 래퍼로 감싸면 바디를 메모리에 담아두므로 인터셉터와 본 로직 모두 읽을 수 있습니다.
+		// 주의: 바디 전체를 메모리에 올리므로 대용량 파일 다운로드 같은 API 에는 쓰지 않습니다.
+		ClientHttpRequestFactory bufferingFactory = new BufferingClientHttpRequestFactory(factory);
+
+		// =============================================================================
+		// 7. RestClient 생성 (Spring Framework 6.1 / Spring Boot 3.2 부터 제공)
+		// =============================================================================
+		RestClient restClient = RestClient.builder()
+				.requestFactory(bufferingFactory)
+				.requestInterceptor(new ClientHttpRequestInterceptorCustom()) // 등록해야 요청마다 거쳐감
+				.build();
+		return restClient;
+	}
+
+	// =================================================================================
+	// [참고] 다른 방식들 (학습용, 사용하지 않음)
+	// =================================================================================
+	//
+	// (A) 설정 없이 바로 사용
+	//     RestClient 는 인터페이스라 new 로 만들 수 없고, create() 나 builder() 로 만듭니다.
+	//
+	//     RestClient restClient = RestClient.create();
+	//     String result = restClient.get()
+	//             .uri("https://api.example.com/data")
+	//             .retrieve()
+	//             .body(String.class);
+	//
+	// (B) JDK 내장 HttpClient 사용 (추가 의존성 없음, HTTP/2 지원)
+	//     풀 세부 설정은 Apache 보다 제한적이라, 이 프로젝트는 Apache 를 사용합니다.
+	//
+	//     java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()
+	//             .connectTimeout(Duration.ofSeconds(3))
+	//             .version(java.net.http.HttpClient.Version.HTTP_2)
+	//             .build();
+	//     JdkClientHttpRequestFactory jdkFactory = new JdkClientHttpRequestFactory(httpClient);
+	//     jdkFactory.setReadTimeout(Duration.ofSeconds(5));
+	//     RestClient jdkRestClient = RestClient.builder()
+	//             .requestFactory(jdkFactory)
+	//             .build();
+	//
+	// (C) RestTemplate(구 방식) vs RestClient(신 방식) 같은 POST 요청 비교
+	//
+	//     // RestTemplate
+	//     RestTemplate restTemplate = new RestTemplate(factory);
+	//     ResponseEntity<Void> r1 = restTemplate.postForEntity("https://api.example.com/endpoint", requestBody, Void.class);
+	//
+	//     // RestClient
+	//     ResponseEntity<Void> r2 = restClient.post()
+	//             .uri("https://api.example.com/endpoint")
+	//             .body(requestBody)
+	//             .retrieve()
+	//             .toEntity(Void.class);
 }

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>제휴사 주문 시뮬레이터 | Spring Pay Café</title>
+  <link rel="stylesheet" th:href="@{/css/common.css}">
+  <link rel="stylesheet" th:href="@{/css/payment.css}">
+  <!-- 제이쿼리 라이브러리 -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+  <header th:replace="~{fragments/header :: header}"></header>
+
+  <main class="container narrow">
+    <h1 class="page-title">🛵 제휴사 주문 시뮬레이터 (EXTERNAL)</h1>
+    <p class="page-desc">
+      이 화면은 외부 제휴사(예: 배달앱)의 주문 화면 역할입니다.
+      결제창이 끝나면 고객은 <b>외부주소 + /approve/test.html</b> 같은 제휴사 페이지로 돌아가고,
+      그 페이지가 우리 승인 API를 호출합니다.
+    </p>
+
+    <section class="card">
+      <span class="sim-label">① 제휴사 → POST /api/external/{card|kakaopay|tosspay}/...</span>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="partnerCode">제휴사 코드</label>
+          <input type="text" id="partnerCode" value="PARTNER_DELIVERY">
+        </div>
+        <div class="form-group">
+          <label for="partnerOrderNo">제휴사 주문번호</label>
+          <input type="text" id="partnerOrderNo">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="menuId">메뉴</label>
+          <select id="menuId">
+            <option th:each="m : ${menus}" th:value="${m.id}"
+                    th:text="${m.emoji} + ' ' + ${m.name} + ' (' + ${#numbers.formatInteger(m.price, 1, 'COMMA')} + '원)'">☕ 아메리카노 (4,000원)</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex:0 0 90px">
+          <label for="quantity">수량</label>
+          <input type="number" id="quantity" value="1" min="1" max="20">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>결제수단</label>
+        <div class="radio-group">
+          <label><input type="radio" name="payMethod" value="KAKAOPAY" checked> 카카오페이</label>
+          <label><input type="radio" name="payMethod" value="TOSSPAY"> 토스페이</label>
+          <label><input type="radio" name="payMethod" value="CARD"> 카드 (테스트카드 자동)</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="externalUrl">externalUrl (제휴사 주소)</label>
+        <input type="text" id="externalUrl" th:value="${externalUrl}" value="http://localhost:8080/external">
+        <p class="hint">
+          결제 후 이동: <b>/approve/test.html</b> (승인) · <b>/cancel/test.html</b> (취소) · <b>/fail/test.html</b> (실패)<br>
+          application.yml 의 app.external.allowed-external-url-prefixes 에 없는 주소는 거절됩니다.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="btnRequest">제휴사 결제 요청</button>
+    </section>
+  </main>
+
+  <script>
+    $(document).ready(function() {
+      $('#partnerOrderNo').val('EXT-' + Date.now());
+
+      // 결제수단별 외부 채널 API (도메인별 컨트롤러)
+      var EXTERNAL_API_URL = {
+        CARD: '/api/external/card/pay',
+        KAKAOPAY: '/api/external/kakaopay/ready',
+        TOSSPAY: '/api/external/tosspay/ready'
+      };
+
+      $('#btnRequest').on('click', function() {
+        var payMethod = $('input[name="payMethod"]:checked').val();
+        var nextYear = String((new Date().getFullYear() + 1) % 100).padStart(2, '0');
+        var payload = {
+          partnerCode: $.trim($('#partnerCode').val()),
+          partnerOrderNo: $.trim($('#partnerOrderNo').val()),
+          externalUrl: $.trim($('#externalUrl').val()),
+          menuId: $('#menuId').val(),
+          quantity: parseInt($('#quantity').val(), 10)
+        };
+        // 외부 채널 카드결제는 제휴사가 받은 카드정보를 전달한다고 가정 (테스트 카드 고정)
+        if (payMethod === 'CARD') {
+          payload.cardCompany = '02';
+          payload.cardNumber = '5310987654321234';
+          payload.cardExpiry = '12/' + nextYear;
+          payload.cardHolderName = '제휴고객';
+          payload.cardPw = '34';
+          payload.installmentMonths = 0;
+        }
+
+        var $btn = $(this);
+        $btn.prop('disabled', true);
+
+        $.ajax({
+          url: EXTERNAL_API_URL[payMethod],
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify(payload),
+          dataType: 'json',
+          success: function(res) {
+            // 제휴사는 우리 주문번호(orderId)를 보관해 둬야 승인 API 를 호출할 수 있음
+            // (카카오는 approve 페이지에 pg_token 만 붙여주기 때문 / 실제 제휴사는 자기 서버 세션·DB에 저장)
+            sessionStorage.setItem('externalOrder', JSON.stringify({
+              orderId: res.orderId,
+              payMethod: payMethod,
+              partnerOrderNo: payload.partnerOrderNo
+            }));
+            location.href = res.redirectUrl;
+          },
+          error: function(xhr) {
+            var msg = (xhr.responseJSON && xhr.responseJSON.message) || '결제 요청 실패';
+            alert(msg);
+            $btn.prop('disabled', false);
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>결제 결과 | Spring Pay Café</title>
+  <link rel="stylesheet" th:href="@{/css/common.css}">
+  <link rel="stylesheet" th:href="@{/css/payment.css}">
+</head>
+<body>
+  <header th:replace="~{fragments/header :: header}"></header>
+
+  <main class="container narrow">
+    <section class="card" th:classappend="${'status-' + #strings.toLowerCase(order.status.name())}">
+
+      <div class="result-head" th:switch="${order.status.name()}">
+        <th:block th:case="'APPROVED'">
+          <div class="result-icon">✓</div>
+          <h2>결제가 완료되었습니다</h2>
+          <p>주문하신 메뉴를 준비하고 있어요 ☕</p>
+        </th:block>
+        <th:block th:case="'CANCELED'">
+          <div class="result-icon">!</div>
+          <h2>결제가 취소되었습니다</h2>
+          <p>결제창에서 취소하셨습니다.</p>
+        </th:block>
+        <th:block th:case="'FAILED'">
+          <div class="result-icon">✕</div>
+          <h2>결제에 실패했습니다</h2>
+          <p>아래 실패 사유를 확인해 주세요.</p>
+        </th:block>
+        <th:block th:case="*">
+          <div class="result-icon">…</div>
+          <h2>결제 대기 중입니다</h2>
+          <p>결제창에서 결제를 마치지 않았습니다.</p>
+        </th:block>
+      </div>
+
+      <table class="result-table">
+        <tr><th>주문번호</th><td th:text="${order.orderId}">ORD...</td></tr>
+        <tr><th>채널</th><td th:text="${order.channel.label}">자사 채널</td></tr>
+        <tr><th>결제수단</th><td th:text="${order.payMethod.label}">카카오페이</td></tr>
+        <tr><th>주문메뉴</th><td th:text="${order.itemName} + ' × ' + ${order.quantity}">아메리카노 × 1</td></tr>
+        <tr class="amount"><th>결제금액</th><td th:text="${#numbers.formatInteger(order.totalAmount, 1, 'COMMA')} + '원'">4,000원</td></tr>
+        <tr><th>상태</th><td><span class="badge" th:text="${order.status.label}">결제완료</span></td></tr>
+        <tr th:if="${order.approvalNo}"><th>승인번호</th><td th:text="${order.approvalNo}">12345678</td></tr>
+        <tr th:if="${order.approvedAt}"><th>승인일시</th><td th:text="${#temporals.format(order.approvedAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-15 10:00:00</td></tr>
+        <tr th:if="${order.maskedCardNo}"><th>카드번호</th><td th:text="${order.maskedCardNo}">9410-****-****-1234</td></tr>
+        <tr th:if="${order.installmentMonths != null}">
+          <th>할부</th>
+          <td th:text="${order.installmentMonths == 0} ? '일시불' : ${order.installmentMonths} + '개월'">일시불</td>
+        </tr>
+        <tr th:if="${order.pgTid}"><th>PG 거래키</th><td th:text="${order.pgTid}">T1234...</td></tr>
+        <tr th:if="${order.partnerOrderNo}"><th>제휴사 주문번호</th><td th:text="${order.partnerOrderNo}">EXT-...</td></tr>
+        <tr th:if="${order.failReason}"><th>사유</th><td class="fail-reason" th:text="${order.failReason}">-</td></tr>
+      </table>
+
+      <!-- 처리 이력 (FIN_EPAY_STM) -->
+      <h3 class="section-title">처리 이력 <span class="hint">FIN_EPAY_STM</span></h3>
+      <div class="stm-wrap">
+        <table class="stm-table">
+          <thead>
+            <tr><th>#</th><th>페이사</th><th>단계</th><th>결과</th><th>PG 거래키</th><th>PG 인증값</th><th>승인번호</th><th>메시지</th><th>일시</th></tr>
+          </thead>
+          <tbody>
+            <tr th:each="stm : ${statements}">
+              <td th:text="${stm.stmSeq}">1</td>
+              <td th:text="${stm.payCompany.code} + ' ' + ${stm.payCompany.label}">02 카카오페이</td>
+              <td th:text="${stm.step.code} + ' ' + ${stm.step.label}">10 결제준비</td>
+              <td><span class="stm-result" th:classappend="${stm.success} ? 'ok' : 'ng'" th:text="${stm.resultCode}">S</span></td>
+              <td class="mono" th:text="${stm.pgTid} ?: '-'">T123</td>
+              <td class="mono" th:text="${stm.pgToken} ?: '-'">-</td>
+              <td class="mono" th:text="${stm.approvalNo} ?: '-'">-</td>
+              <td th:text="${stm.resultMessage}">결제준비 성공</td>
+              <td th:text="${#temporals.format(stm.createdAt, 'HH:mm:ss')}">10:00:00</td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(statements)}">
+              <td colspan="9" class="hint">이력이 없습니다.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="result-actions">
+        <a class="btn btn-outline" th:href="@{/}">처음으로</a>
+        <a class="btn btn-primary" th:href="@{/menu/list}">다시 주문하기</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

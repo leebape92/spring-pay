@@ -1,12 +1,51 @@
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/pay?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
-    username: junho
-    password: "12341!"
+    # createDatabaseIfNotExist: pay 스키마가 없으면 자동 생성
+    url: jdbc:mysql://localhost:3306/pay?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true
+    username: root
+    password: 12341!
 
+  # 테이블은 resources/schema.sql 로 직접 관리 (CREATE TABLE IF NOT EXISTS)
+  sql:
+    init:
+      mode: always
+
+  jpa:
+    hibernate:
+      ddl-auto: none   # JPA 가 테이블을 만들거나 바꾸지 않음 (schema.sql 기준)
+      naming:
+        # @Table/@Column 에 적은 이름(FIN_EPAY_ORD, ORD_ID)을 대소문자 그대로 사용
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    open-in-view: false
+    show-sql: true       # 실행되는 SQL 콘솔 출력 (학습용)
+    properties:
+      hibernate:
+        format_sql: true
+
+# ------------------------------------------------------------
+# 애플리케이션 공통
+# ------------------------------------------------------------
+app:
+  # PG사가 결제 후 브라우저를 돌려보낼 우리 서버 주소 (approval_url, retUrl 등을 만들 때 사용)
+  base-url: http://localhost:8080
+  external:
+    # 외부(제휴) 채널이 넘겨주는 externalUrl(제휴사 주소) 허용 목록 (오픈 리다이렉트 방지)
+    allowed-external-url-prefixes:
+      - http://localhost:8080
+
+# ------------------------------------------------------------
+# 카카오페이 (테스트 가맹점 TC0ONETIME)
+# ------------------------------------------------------------
 kakaopay:
+  base-url: https://open-api.kakaopay.com
+  cid: TC0ONETIME
   secret-key: "DEV3681E985478DDDE2CE91656864FAFC7B18C9A" # 개발자센터에서 발급받은 Secret key(dev)
 
+# ------------------------------------------------------------
+# 토스페이 (pay.toss.im 테스트 키)
+# 11월이후로 apikey 발급 중단 https://pay.toss.im/payfront/demo/payments
+# ------------------------------------------------------------
 tosspay:
+  base-url: https://pay.toss.im
   api-key: "sk_test_w5lNQylNqa5lNQe013Nq"

@@ -1,61 +1,234 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>커피 주문 - 결제하기</title>
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <style>
-        body { font-family: Arial, sans-serif; padding: 20px; max-width: 450px; margin: 0 auto; background-color: #f8f9fa; }
-        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .pay-group { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
-        .btn-pay { width: 100%; padding: 14px; font-size: 16px; border-radius: 8px; text-align: center; border: none; font-weight: bold; cursor: pointer; }
-        .btn-kakao { background-color: #FEE500; color: #191919; }
-        .btn-toss { background-color: #0051FF; color: white; }
-        .btn-naver { background-color: #03C75A; color: white; }
-        .btn-back { background-color: #e0e0e0; color: #333; margin-top: 10px; width: 100%; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>주문/결제 | Spring Pay Café</title>
+  <link rel="stylesheet" th:href="@{/css/common.css}">
+  <link rel="stylesheet" th:href="@{/css/menu.css}">
+  <!-- 제이쿼리 라이브러리 -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 </head>
 <body>
+  <header th:replace="~{fragments/header :: header}"></header>
 
-    <div class="card">
-        <h2>💳 결제하기</h2>
-        <p>선택 메뉴: <strong id="selected-name">-</strong></p>
-        <p>결제 금액: <strong id="selected-price">0</strong>원</p>
-        <hr>
-        
-        <p><strong>결제 수단을 선택해 주세요</strong></p>
-        <div class="pay-group">
-            <button class="btn-pay btn-kakao" data-method="카카오페이">카카오페이 결제</button>
-            <button class="btn-pay btn-toss" data-method="토스페이">토스페이 결제</button>
-            <button class="btn-pay btn-naver" data-method="네이버페이">네이버페이 결제</button>
+  <main class="container narrow">
+    <h1 class="page-title">주문 / 결제</h1>
+    <p class="page-desc">수량과 결제수단을 선택해 주세요.</p>
+
+    <!-- 1. 주문 상품 -->
+    <section class="card">
+      <div class="order-item">
+        <div class="menu-emoji" th:text="${menu.emoji}">☕</div>
+        <div>
+          <div class="menu-name" th:text="${menu.name}">아메리카노</div>
+          <div class="menu-desc" th:text="${menu.description}">고소한 원두의 기본 블랙커피</div>
+          <div class="menu-price" th:text="${#numbers.formatInteger(menu.price, 1, 'COMMA')} + '원'">4,000원</div>
         </div>
-        
-        <button id="btn-back" class="btn-back">목록으로 돌아가기</button>
+      </div>
+      <div class="qty-row">
+        <strong>수량</strong>
+        <div class="qty-stepper">
+          <button type="button" id="btnMinus" aria-label="수량 빼기">−</button>
+          <span id="qty">1</span>
+          <button type="button" id="btnPlus" aria-label="수량 더하기">+</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 결제수단 (data-method 값 = PayMethod enum 이름) -->
+    <section class="card">
+      <h2 class="section-title" style="margin-top:0">결제수단</h2>
+      <div class="pay-methods">
+        <button type="button" class="pay-btn active" data-method="CARD">💳 카드</button>
+        <button type="button" class="pay-btn" data-method="KAKAOPAY">카카오페이</button>
+        <button type="button" class="pay-btn" data-method="TOSSPAY">토스페이</button>
+      </div>
+
+      <!-- 카드 정보 입력 -->
+      <div class="card-form" id="cardForm">
+        <div class="card-form-head">
+          <strong>카드 정보</strong>
+          <button type="button" class="btn-mini" id="btnTestCard">테스트 카드 자동입력</button>
+        </div>
+        <div class="form-group">
+          <label for="cardCompany">카드사</label>
+          <select id="cardCompany">
+            <option value="">카드사를 선택하세요</option>
+            <option th:each="c : ${cardCompanies}" th:value="${c.code}" th:text="${c.label}">신한카드</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="cardNumber">카드번호</label>
+          <input type="text" id="cardNumber" inputmode="numeric" placeholder="'-' 없이 16자리" maxlength="16">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cardExpiry">유효기간</label>
+            <input type="text" id="cardExpiry" placeholder="MM/YY" maxlength="5">
+          </div>
+          <div class="form-group">
+            <label for="cardHolderName">소유자 이름</label>
+            <input type="text" id="cardHolderName" placeholder="홍길동">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cardPw">비밀번호 앞 2자리</label>
+            <input type="password" id="cardPw" inputmode="numeric" placeholder="**" maxlength="2">
+          </div>
+          <div class="form-group">
+            <label for="installment">할부</label>
+            <select id="installment">
+              <option value="0">일시불</option>
+              <option value="2">2개월</option>
+              <option value="3">3개월</option>
+              <option value="6">6개월</option>
+              <option value="12">12개월</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint">할부는 5만원 이상부터 가능 · 카드번호 끝 4자리가 0000 이면 승인거절 테스트</p>
+      </div>
+
+      <!-- 간편결제 안내 -->
+      <div class="easy-pay-note" id="easyPayNote" hidden>
+        결제하기를 누르면 <b id="easyPayName">카카오페이</b> 결제창으로 이동합니다.
+        테스트 결제라 실제 출금은 되지 않습니다.
+      </div>
+    </section>
+
+    <!-- 3. 결제 -->
+    <div class="total-row">
+      <span>총 결제금액</span>
+      <span class="total-price" id="totalPrice">0원</span>
     </div>
+    <button type="button" class="btn btn-primary btn-block" id="btnPay">결제하기</button>
+    <a class="back-link" th:href="@{/menu/list}">← 메뉴 다시 고르기</a>
+  </main>
 
-    <script>
-        $(document).ready(function() {
-            // URL Query String 파싱 함수
-            const urlParams = new URLSearchParams(window.location.search);
-            const menuName = urlParams.get('name') || '선택 없음';
-            const menuPrice = parseInt(urlParams.get('price')) || 0;
+  <script th:inline="javascript">
+    // 서버(Thymeleaf)에서 내려준 메뉴 정보. 가격은 화면 표시용이며 실제 결제금액은 서버가 다시 계산합니다.
+    var MENU = {
+      id: /*[[${menu.id}]]*/ 'AMERICANO',
+      price: /*[[${menu.price}]]*/ 4000
+    };
+    var MAX_QTY = 20;
+    var INSTALLMENT_MIN_AMOUNT = 50000;
+    var PAY_LABEL = { CARD: '카드', KAKAOPAY: '카카오페이', TOSSPAY: '토스페이' };
+    // 결제수단별 API (도메인별 컨트롤러)
+    var PAY_API_URL = {
+      CARD: '/api/card/pay',
+      KAKAOPAY: '/api/kakaopay/ready',
+      TOSSPAY: '/api/tosspay/ready'
+    };
 
-            // 전달받은 데이터 화면 표시
-            $('#selected-name').text(menuName);
-            $('#selected-price').text(menuPrice.toLocaleString());
+    var qty = 1;
+    var payMethod = 'CARD';
 
-            // 결제하기 버튼
-            $('.btn-pay').click(function() {
-                let payMethod = $(this).data('method');
-                alert(`[${payMethod}] ${menuName} (${menuPrice.toLocaleString()}원) 결제를 요청합니다.`);
-            });
+    function won(n) {
+      return n.toLocaleString('ko-KR') + '원';
+    }
 
-            // 목록으로 돌아가기 버튼
-            $('#btn-back').click(function() {
-                location.href = 'list.html';
-            });
+    // ---------- 화면 갱신 ----------
+    function render() {
+      var total = MENU.price * qty;
+      $('#qty').text(qty);
+      $('#btnMinus').prop('disabled', qty <= 1);
+      $('#btnPlus').prop('disabled', qty >= MAX_QTY);
+      $('#totalPrice').text(won(total));
+      $('#btnPay').text(won(total) + ' ' + PAY_LABEL[payMethod] + ' 결제하기');
+
+      // 5만원 미만은 일시불만
+      var $installment = $('#installment');
+      var installmentDisabled = total < INSTALLMENT_MIN_AMOUNT;
+      $installment.prop('disabled', installmentDisabled);
+      if (installmentDisabled) {
+        $installment.val('0');
+      }
+
+      var isCard = payMethod === 'CARD';
+      $('#cardForm').prop('hidden', !isCard);
+      $('#easyPayNote').prop('hidden', isCard);
+      $('#easyPayName').text(PAY_LABEL[payMethod]);
+    }
+
+    $(document).ready(function() {
+
+      // ---------- 수량 ----------
+      $('#btnMinus').on('click', function() {
+        if (qty > 1) { qty--; render(); }
+      });
+      $('#btnPlus').on('click', function() {
+        if (qty < MAX_QTY) { qty++; render(); }
+      });
+
+      // ---------- 결제수단 ----------
+      $('.pay-btn').on('click', function() {
+        $('.pay-btn').removeClass('active');
+        $(this).addClass('active');
+        payMethod = $(this).data('method');
+        render();
+      });
+
+      // ---------- 입력 보조 ----------
+      $('#cardNumber, #cardPw').on('input', function() {
+        $(this).val($(this).val().replace(/\D/g, ''));
+      });
+      $('#cardExpiry').on('input', function() {
+        var digits = $(this).val().replace(/\D/g, '').slice(0, 4);
+        $(this).val(digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits);
+      });
+      $('#btnTestCard').on('click', function() {
+        var nextYear = String((new Date().getFullYear() + 1) % 100).padStart(2, '0');
+        $('#cardCompany').val('01');
+        $('#cardNumber').val('9410123456781234');
+        $('#cardExpiry').val('12/' + nextYear);
+        $('#cardHolderName').val('홍길동');
+        $('#cardPw').val('12');
+      });
+
+      // ---------- 결제 요청 ----------
+      $('#btnPay').on('click', function() {
+        // 공통: 메뉴 + 수량 (금액은 서버가 계산)
+        var payload = {
+          menuId: MENU.id,
+          quantity: qty
+        };
+        // 카드: CardPaymentRequest 의 카드 필드 추가
+        if (payMethod === 'CARD') {
+          payload.cardCompany = $('#cardCompany').val();
+          payload.cardNumber = $.trim($('#cardNumber').val());
+          payload.cardExpiry = $.trim($('#cardExpiry').val());
+          payload.cardHolderName = $.trim($('#cardHolderName').val());
+          payload.cardPw = $.trim($('#cardPw').val());
+          payload.installmentMonths = parseInt($('#installment').val(), 10);
+        }
+
+        var $btn = $(this);
+        $btn.prop('disabled', true).text('결제 요청 중...');
+
+        $.ajax({
+          url: PAY_API_URL[payMethod],
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify(payload),
+          dataType: 'json',
+          success: function(res) {
+            // 카카오/토스 → PG 결제창 / 카드 → 결과 페이지
+            location.href = res.redirectUrl;
+          },
+          error: function(xhr) {
+            var msg = (xhr.responseJSON && xhr.responseJSON.message) || '결제 요청에 실패했습니다.';
+            alert(msg);
+            $btn.prop('disabled', false);
+            render();
+          }
         });
-    </script>
+      });
+
+      render();
+    });
+  </script>
 </body>
 </html>

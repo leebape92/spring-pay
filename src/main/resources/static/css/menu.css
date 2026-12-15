@@ -1,0 +1,65 @@
+/* =========================================================
+   menu.css : 메인, 메뉴 목록(menu/list), 주문/결제(menu/detail)
+   ========================================================= */
+
+/* ---------- 메인(index) ---------- */
+.hero { text-align: center; padding: 28px 0 32px; }
+.hero h1 { font-size: 28px; font-weight: 800; }
+.hero p { color: var(--c-muted); margin-top: 6px; }
+.entry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.entry-card { display: block; transition: transform .15s; }
+.entry-card:hover { transform: translateY(-3px); }
+.entry-card .entry-icon { font-size: 34px; }
+.entry-card h3 { margin: 10px 0 4px; font-size: 18px; }
+.entry-card p { color: var(--c-muted); font-size: 14px; }
+.flow-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.flow-table th, .flow-table td { padding: 10px 8px; border-bottom: 1px solid var(--c-line); text-align: left; vertical-align: top; }
+.flow-table th { color: var(--c-muted); font-weight: 600; white-space: nowrap; }
+
+/* ---------- 메뉴 목록 ---------- */
+.category-title { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; margin: 28px 0 12px; }
+.category-title:first-of-type { margin-top: 0; }
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.menu-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px;
+  background: var(--c-surface); border: 2px solid transparent; border-radius: var(--radius);
+  box-shadow: var(--shadow); transition: border-color .15s, transform .15s;
+}
+.menu-card:hover { border-color: var(--c-brand); transform: translateY(-2px); }
+.menu-card .menu-emoji { font-size: 36px; }
+.menu-card .menu-name { font-weight: 700; font-size: 16px; }
+.menu-card .menu-desc { font-size: 13px; color: var(--c-muted); flex: 1; }
+.menu-card .menu-price { font-weight: 800; color: var(--c-brand); }
+
+/* ---------- 주문/결제 ---------- */
+.order-item { display: flex; gap: 16px; align-items: center; }
+.order-item .menu-emoji { font-size: 48px; width: 72px; height: 72px; display: grid; place-items: center; background: var(--c-brand-soft); border-radius: var(--radius); }
+.order-item .menu-name { font-size: 18px; font-weight: 800; }
+.order-item .menu-desc { font-size: 13px; color: var(--c-muted); }
+.order-item .menu-price { font-weight: 700; color: var(--c-brand); margin-top: 2px; }
+
+.qty-row { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--c-line); }
+.qty-stepper { display: flex; align-items: center; border: 1px solid var(--c-line); border-radius: 999px; overflow: hidden; }
+.qty-stepper button { width: 38px; height: 36px; border: none; background: #fff; font-size: 18px; cursor: pointer; }
+.qty-stepper button:disabled { color: #ccc; cursor: not-allowed; }
+.qty-stepper span { min-width: 36px; text-align: center; font-weight: 700; }
+
+.pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pay-btn {
+  padding: 14px 6px; border: 2px solid var(--c-line); border-radius: var(--radius-sm);
+  background: #fff; font-weight: 700; font-size: 14px; cursor: pointer; transition: all .15s;
+}
+.pay-btn.active { border-color: var(--c-brand); background: var(--c-brand-soft); color: var(--c-brand); }
+.pay-btn[data-method="KAKAOPAY"].active { border-color: #e6cf00; background: var(--c-kakao); color: #191919; }
+.pay-btn[data-method="TOSSPAY"].active { border-color: var(--c-toss); background: #eaf2ff; color: var(--c-toss); }
+
+.card-form { margin-top: 14px; padding: 16px; background: #fbf9f6; border: 1px solid var(--c-line); border-radius: var(--radius-sm); }
+.card-form-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.card-form-head strong { font-size: 14px; }
+.btn-mini { padding: 4px 10px; font-size: 12px; border-radius: 999px; border: 1px solid var(--c-line); background: #fff; cursor: pointer; }
+.easy-pay-note { margin-top: 14px; padding: 14px; border-radius: var(--radius-sm); background: #fbf9f6; font-size: 13px; color: var(--c-muted); }
+
+.total-row { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 14px; font-weight: 700; }
+.total-row .total-price { font-size: 24px; font-weight: 800; color: var(--c-brand); }
+.back-link { display: block; text-align: center; margin-top: 14px; font-size: 14px; color: var(--c-muted); }
+.back-link:hover { color: var(--c-brand); }

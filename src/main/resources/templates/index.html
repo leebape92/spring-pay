@@ -1,144 +1,53 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>메인 인덱스 대시보드</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Spring Pay</title>
+  <link rel="stylesheet" th:href="@{/css/common.css}">
+  <link rel="stylesheet" th:href="@{/css/menu.css}">
 </head>
-<body class="bg-gray-100 font-sans">
+<body>
+  <header th:replace="~{fragments/header :: header}"></header>
 
-  <div class="flex h-screen overflow-hidden">
-    <!-- 1. 사이드바 -->
-    <aside class="w-64 bg-slate-800 text-white flex flex-col">
-      <div class="p-5 text-xl font-bold border-b border-slate-700">Business Portal</div>
-      <nav class="flex-1 p-4 space-y-2">
-        <a href="#product" class="block py-2.5 px-4 rounded bg-slate-700 font-medium">📦 상품 관리</a>
-        <a href="#customer" class="block py-2.5 px-4 rounded hover:bg-slate-700 transition">👤 고객 관리</a>
-        <a href="#contract" class="block py-2.5 px-4 rounded hover:bg-slate-700 transition">📄 계약 관리</a>
-        <a href="#transaction" class="block py-2.5 px-4 rounded hover:bg-slate-700 transition">💳 거래 내역</a>
-      </nav>
-    </aside>
+  <main class="container">
+    <section class="hero">
+      <h1>간편결제 · 카드결제 흐름 테스트</h1>
+      <p>카페 메뉴로 카카오페이 / 토스페이 / 카드결제를 끝까지 따라가 봅니다.</p>
+    </section>
 
-    <!-- 메인 컨텐츠 영역 -->
-    <div class="flex-1 flex flex-col overflow-y-auto">
-      <!-- 2. 상단 헤더 -->
-      <header class="bg-white shadow p-4 flex justify-between items-center">
-        <h1 class="text-xl font-bold text-gray-800">대시보드 개요</h1>
-        <div class="flex items-center space-x-4">
-          <span class="text-sm text-gray-600">관리자님 환영합니다</span>
-          <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold">A</div>
-        </div>
-      </header>
-
-      <!-- 3. 대시보드 메인 그리드 -->
-      <main class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        <!-- [영역 1] 상품 영역 -->
-        <section id="product" class="bg-white rounded-xl shadow-md p-5 border border-gray-100">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">📦 상품 영역</h2>
-            <a href="#" class="text-sm text-blue-600 hover:underline">전체보기 &rarr;</a>
-          </div>
-          <div class="space-y-3">
-            <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
-              <div>
-                <p class="font-semibold text-gray-700">프리미엄 요금제 A</p>
-                <p class="text-xs text-gray-500">재고/가입 가능: 120건</p>
-              </div>
-              <span class="px-2 py-1 text-xs font-semibold bg-green-100 text-green-700 rounded">판매중</span>
-            </div>
-            <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
-              <div>
-                <p class="font-semibold text-gray-700">베이직 요금제 B</p>
-                <p class="text-xs text-gray-500">재고/가입 가능: 45건</p>
-              </div>
-              <span class="px-2 py-1 text-xs font-semibold bg-green-100 text-green-700 rounded">판매중</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- [영역 2] 고객 영역 -->
-        <section id="customer" class="bg-white rounded-xl shadow-md p-5 border border-gray-100">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">👤 고객 영역</h2>
-            <a href="#" class="text-sm text-blue-600 hover:underline">전체보기 &rarr;</a>
-          </div>
-          <div class="space-y-3">
-            <div class="flex justify-between items-center border-b pb-2">
-              <div>
-                <p class="font-medium text-gray-800">김철수 고객님</p>
-                <p class="text-xs text-gray-500">최근 문의: 신규 계약 관련 문의</p>
-              </div>
-              <span class="text-xs text-gray-400">10분 전</span>
-            </div>
-            <div class="flex justify-between items-center border-b pb-2">
-              <div>
-                <p class="font-medium text-gray-800">이영희 고객님</p>
-                <p class="text-xs text-gray-500">최근 문의: 결제 수단 변경 요청</p>
-              </div>
-              <span class="text-xs text-gray-400">1시간 전</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- [영역 3] 계약 영역 -->
-        <section id="contract" class="bg-white rounded-xl shadow-md p-5 border border-gray-100">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">📄 계약 영역</h2>
-            <a href="#" class="text-sm text-blue-600 hover:underline">전체보기 &rarr;</a>
-          </div>
-          <div class="space-y-3">
-            <div class="p-3 border border-orange-200 bg-orange-50 rounded flex justify-between items-center">
-              <div>
-                <span class="text-xs font-bold text-orange-600">[승인 대기]</span>
-                <p class="font-medium text-gray-800">주식회사 00 렌탈 계약</p>
-              </div>
-              <button class="px-3 py-1 bg-orange-500 text-white text-xs rounded hover:bg-orange-600">승인하기</button>
-            </div>
-            <div class="p-3 border border-gray-200 rounded flex justify-between items-center">
-              <div>
-                <span class="text-xs font-bold text-gray-500">[만기 예정]</span>
-                <p class="font-medium text-gray-800">박민수 개인 서비스 계약</p>
-              </div>
-              <span class="text-xs text-red-500 font-semibold">D-3</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- [영역 4] 거래내역 영역 -->
-        <section id="transaction" class="bg-white rounded-xl shadow-md p-5 border border-gray-100">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">💳 최근 거래내역</h2>
-            <a href="#" class="text-sm text-blue-600 hover:underline">전체보기 &rarr;</a>
-          </div>
-          <table class="w-full text-left text-sm">
-            <thead class="bg-gray-50 text-gray-500 border-b">
-              <tr>
-                <th class="pb-2">일시</th>
-                <th class="pb-2">거래처/고객</th>
-                <th class="pb-2 text-right">금액</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y">
-              <tr>
-                <td class="py-2.5 text-xs text-gray-500">11:42</td>
-                <td class="py-2.5 font-medium">(주)에이비씨</td>
-                <td class="py-2.5 text-right font-bold text-blue-600">+1,500,000원</td>
-              </tr>
-              <tr>
-                <td class="py-2.5 text-xs text-gray-500">10:15</td>
-                <td class="py-2.5 font-medium">김철수</td>
-                <td class="py-2.5 text-right font-bold text-blue-600">+55,000원</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-
-      </main>
+    <div class="entry-grid">
+      <a class="card entry-card" th:href="@{/menu/list}">
+        <div class="entry-icon">🧾</div>
+        <span class="badge">INTERNAL</span>
+        <h3>카페 메뉴 주문</h3>
+        <p>자사 화면에서 메뉴를 고르고 바로 결제합니다. (POST /api/card/pay, /api/kakaopay/ready, /api/tosspay/ready)</p>
+      </a>
+      <a class="card entry-card" th:href="@{/external/simulator}">
+        <div class="entry-icon">🛵</div>
+        <span class="badge">EXTERNAL</span>
+        <h3>제휴사 주문 시뮬레이터</h3>
+        <p>배달앱 같은 외부 시스템이 결제를 요청하고, 결제창이 끝나면 제휴사 페이지(외부주소/approve/test.html)가 승인 API를 호출합니다. (POST /api/external/{card|kakaopay|tosspay}/...)</p>
+      </a>
     </div>
-  </div>
 
+    <h2 class="section-title">결제수단별 흐름</h2>
+    <div class="card">
+      <table class="flow-table">
+        <tr>
+          <th>카카오페이</th>
+          <td>ready → 카카오 결제창 → <code>/kakaopay/{orderId}/approve?pg_token=</code> → 서버 승인 → 결과</td>
+        </tr>
+        <tr>
+          <th>토스페이</th>
+          <td>결제생성 → 토스 결제창 → <code>/tosspay/{orderId}/approve?status=PAY_APPROVED</code> → execute 승인 → 결과</td>
+        </tr>
+        <tr>
+          <th>카드</th>
+          <td>카드정보 입력 → VAN 승인(Mock) → 결과 · 카드번호 끝 4자리 <b>0000</b> 이면 승인거절 테스트</td>
+        </tr>
+      </table>
+    </div>
+  </main>
 </body>
 </html>

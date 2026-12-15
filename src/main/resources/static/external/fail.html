@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[제휴사] 결제 실패 | PARTNER</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/payment.css">
+  <!-- 제이쿼리 라이브러리 -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+  <!--
+    제휴사(외부) 실패 페이지 = 외부주소 + /fail/test.html
+    카카오페이 결제시간 초과 등으로 실패하면 PG 가 이 페이지로 돌려보냅니다.
+    (토스페이는 실패 URL 이 따로 없음)
+    이 페이지는 우리 서버에 실패를 알려 주문 상태를 FAILED 로 바꿉니다.
+  -->
+  <header class="site-header">
+    <span class="brand">🛵 PARTNER 배달앱</span>
+    <nav><a href="/external/simulator">다시 주문하기</a></nav>
+  </header>
+
+  <main class="container narrow">
+    <section class="card status-failed">
+      <div class="result-head">
+        <div class="result-icon">✕</div>
+        <h2>결제에 실패했습니다</h2>
+        <p id="resultDesc">우리 서버에 실패를 알리는 중입니다.</p>
+      </div>
+      <p class="hint">우리 서버 응답</p>
+      <div class="sim-result"><pre id="rResponse">-</pre></div>
+      <div class="result-actions">
+        <a class="btn btn-primary" href="/external/simulator">다시 주문하기</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 결제수단별 실패 알림 API
+    var FAIL_API_URL = {
+      KAKAOPAY: '/api/external/kakaopay/fail'
+    };
+
+    $(document).ready(function() {
+      var params = new URLSearchParams(location.search);
+      var saved = JSON.parse(sessionStorage.getItem('externalOrder') || '{}');
+      var orderId = params.get('orderId') || saved.orderId;
+      var url = FAIL_API_URL[saved.payMethod];
+
+      if (!orderId) {
+        $('#resultDesc').text('주문 정보가 없습니다.');
+        return;
+      }
+      // 실패 알림 API 가 없는 결제수단은 상태만 조회
+      if (!url) {
+        url = '/api/external/payments/' + encodeURIComponent(orderId);
+      }
+
+      var isNotify = url.indexOf('/fail') > -1;
+      $.ajax({
+        url: url,
+        type: isNotify ? 'POST' : 'GET',
+        contentType: 'application/json',
+        data: isNotify ? JSON.stringify({ orderId: orderId }) : null,
+        dataType: 'json',
+        success: function(res) {
+          $('#resultDesc').text(res.failReason || ('주문 ' + res.orderId + ' 상태: ' + res.status));
+          $('#rResponse').text(JSON.stringify(res, null, 2));
+        },
+        error: function(xhr) {
+          var msg = (xhr.responseJSON && xhr.responseJSON.message) || '우리 서버 호출 실패';
+          $('#resultDesc').text(msg);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

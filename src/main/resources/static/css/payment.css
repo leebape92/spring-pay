@@ -1,0 +1,44 @@
+/* =========================================================
+   payment.css : 결제 결과(payment/result), 외부 채널 시뮬레이터(external/simulator)
+   ========================================================= */
+
+/* ---------- 결제 결과 ---------- */
+.result-head { text-align: center; padding: 10px 0 20px; }
+.result-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; color: #fff; }
+.result-head h2 { font-size: 22px; font-weight: 800; }
+.result-head p { color: var(--c-muted); font-size: 14px; margin-top: 4px; }
+
+.status-approved .result-icon { background: var(--c-success); }
+.status-canceled .result-icon { background: var(--c-warning); }
+.status-failed .result-icon   { background: var(--c-danger); }
+.status-ready .result-icon    { background: var(--c-muted); }
+
+.result-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.result-table th, .result-table td { padding: 11px 4px; border-bottom: 1px solid var(--c-line); }
+.result-table th { text-align: left; color: var(--c-muted); font-weight: 500; width: 36%; }
+.result-table td { text-align: right; font-weight: 600; word-break: break-all; }
+.result-table tr.amount td { font-size: 18px; color: var(--c-brand); font-weight: 800; }
+.result-table td.fail-reason { color: var(--c-danger); font-weight: 500; text-align: left; }
+
+.result-actions { display: flex; gap: 10px; margin-top: 22px; }
+.result-actions .btn { flex: 1; }
+
+/* ---------- 처리 이력 (FIN_EPAY_STM) ---------- */
+.stm-wrap { overflow-x: auto; margin-top: 4px; }
+.stm-table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+.stm-table th, .stm-table td { padding: 8px 6px; border-bottom: 1px solid var(--c-line); text-align: left; }
+.stm-table th { color: var(--c-muted); font-weight: 600; background: #fbf9f6; }
+.stm-table .mono { font-family: ui-monospace, Menlo, Consolas, monospace; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.stm-result { display: inline-block; min-width: 20px; text-align: center; padding: 1px 6px; border-radius: 4px; font-weight: 700; color: #fff; }
+.stm-result.ok { background: var(--c-success); }
+.stm-result.ng { background: var(--c-danger); }
+
+/* ---------- 외부 채널 시뮬레이터 ---------- */
+.sim-label { display: inline-block; font-size: 12px; font-weight: 700; color: var(--c-toss); margin-bottom: 8px; }
+.radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.radio-group label { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--c-line); border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; }
+.radio-group input { accent-color: var(--c-brand); }
+.sim-result pre {
+  margin-top: 12px; padding: 12px; background: #2b2118; color: #f3ebe3;
+  border-radius: var(--radius-sm); font-size: 12px; overflow-x: auto; white-space: pre-wrap;
+}

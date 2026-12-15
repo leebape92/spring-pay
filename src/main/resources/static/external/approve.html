@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[제휴사] 결제 승인 | PARTNER</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/payment.css">
+  <!-- 제이쿼리 라이브러리 -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+  <!--
+    제휴사(외부) 승인 페이지 = 외부주소 + /approve/test.html
+
+    결제창이 끝나면 PG 가 고객을 이 페이지로 돌려보냅니다.
+      - 카카오페이 : ?pg_token=xxx
+      - 토스페이   : ?status=PAY_APPROVED&orderNo=ORD...&payMethod=...
+      - 카드       : ?orderId=ORD...  (결제창 없이 이미 승인됨, 우리 서버가 redirectUrl 로 보냄)
+    이 페이지는 받은 값을 우리 서버 승인 API 로 전달합니다.
+    (실제 제휴사라면 브라우저가 아니라 제휴사 서버가 우리 API 를 호출합니다)
+  -->
+  <header class="site-header">
+    <span class="brand">🛵 PARTNER 배달앱</span>
+    <nav><a href="/external/simulator">다시 주문하기</a></nav>
+  </header>
+
+  <main class="container narrow">
+    <section class="card" id="resultCard">
+      <div class="result-head">
+        <div class="result-icon" id="resultIcon">…</div>
+        <h2 id="resultTitle">결제 승인 요청 중입니다</h2>
+        <p id="resultDesc">잠시만 기다려 주세요.</p>
+      </div>
+
+      <table class="result-table">
+        <tr><th>결제수단</th><td id="rPayMethod">-</td></tr>
+        <tr><th>우리 주문번호</th><td id="rOrderId">-</td></tr>
+        <tr><th>제휴사 주문번호</th><td id="rPartnerOrderNo">-</td></tr>
+        <tr><th>주문메뉴</th><td id="rItem">-</td></tr>
+        <tr class="amount"><th>결제금액</th><td id="rAmount">-</td></tr>
+        <tr><th>상태</th><td><span class="badge" id="rStatus">-</span></td></tr>
+        <tr><th>승인번호</th><td id="rApprovalNo">-</td></tr>
+      </table>
+
+      <p class="hint" style="margin-top:16px">PG 가 붙여준 파라미터</p>
+      <div class="sim-result"><pre id="rParams">-</pre></div>
+      <p class="hint" style="margin-top:12px">우리 서버 응답</p>
+      <div class="sim-result"><pre id="rResponse">-</pre></div>
+    </section>
+  </main>
+
+  <script>
+    var STATUS_CLASS = { APPROVED: 'status-approved', CANCELED: 'status-canceled', FAILED: 'status-failed', READY: 'status-ready' };
+    var STATUS_ICON = { APPROVED: '✓', CANCELED: '!', FAILED: '✕', READY: '…' };
+    var STATUS_TITLE = { APPROVED: '결제가 완료되었습니다', CANCELED: '결제가 취소되었습니다', FAILED: '결제에 실패했습니다', READY: '결제 대기 중입니다' };
+
+    // 우리 서버 응답(PaymentOrderResponse)을 화면에 표시
+    function renderOrder(order) {
+      $('#resultCard').removeClass('status-approved status-canceled status-failed status-ready')
+                      .addClass(STATUS_CLASS[order.status]);
+      $('#resultIcon').text(STATUS_ICON[order.status]);
+      $('#resultTitle').text(STATUS_TITLE[order.status]);
+      $('#resultDesc').text(order.failReason || '제휴사가 우리 서버로부터 결과를 받았습니다.');
+      $('#rPayMethod').text(order.payMethod);
+      $('#rOrderId').text(order.orderId);
+      $('#rPartnerOrderNo').text(order.partnerOrderNo || '-');
+      $('#rItem').text(order.itemName + ' × ' + order.quantity);
+      $('#rAmount').text(order.totalAmount.toLocaleString('ko-KR') + '원');
+      $('#rStatus').text(order.status);
+      $('#rApprovalNo').text(order.approvalNo || '-');
+      $('#rResponse').text(JSON.stringify(order, null, 2));
+    }
+
+    function renderError(message) {
+      $('#resultCard').addClass('status-failed');
+      $('#resultIcon').text('✕');
+      $('#resultTitle').text('승인 처리 중 오류가 발생했습니다');
+      $('#resultDesc').text(message);
+    }
+
+    function callApi(type, url, data) {
+      var options = {
+        url: url,
+        type: type,
+        dataType: 'json',
+        success: function(res) {
+          renderOrder(res);
+        },
+        error: function(xhr) {
+          var msg = (xhr.responseJSON && xhr.responseJSON.message) || '우리 서버 호출 실패';
+          renderError(msg);
+        }
+      };
+      if (data) {
+        options.contentType = 'application/json';
+        options.data = JSON.stringify(data);
+      }
+      $.ajax(options);
+    }
+
+    $(document).ready(function() {
+      var params = new URLSearchParams(location.search);
+      // 결제 요청 시 시뮬레이터가 보관한 우리 주문번호
+      var saved = JSON.parse(sessionStorage.getItem('externalOrder') || '{}');
+
+      var pgToken = params.get('pg_token');     // 카카오페이
+      var tossStatus = params.get('status');    // 토스페이
+      var tossOrderNo = params.get('orderNo');  // 토스페이 (= 우리 orderId)
+      var cardOrderId = params.get('orderId');  // 카드
+
+      $('#rParams').text(location.search || '(없음)');
+
+      if (pgToken) {
+        // 카카오페이: orderId + pg_token 으로 승인 요청
+        callApi('POST', '/api/external/kakaopay/approve', { orderId: saved.orderId, pgToken: pgToken });
+      } else if (tossStatus || tossOrderNo) {
+        // 토스페이: orderId(=orderNo) + status 로 승인 요청
+        callApi('POST', '/api/external/tosspay/approve', { orderId: tossOrderNo || saved.orderId, status: tossStatus });
+      } else if (cardOrderId) {
+        // 카드: 이미 승인됨 → 결과만 재조회 (리다이렉트 파라미터는 위변조될 수 있으므로)
+        callApi('GET', '/api/external/payments/' + encodeURIComponent(cardOrderId), null);
+      } else {
+        renderError('PG 승인 파라미터가 없습니다.');
+      }
+    });
+  </script>
+</body>
+</html>

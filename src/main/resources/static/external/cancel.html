@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[제휴사] 결제 취소 | PARTNER</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/payment.css">
+  <!-- 제이쿼리 라이브러리 -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+  <!--
+    제휴사(외부) 취소 페이지 = 외부주소 + /cancel/test.html
+    고객이 카카오/토스 결제창에서 취소하면 PG 가 이 페이지로 돌려보냅니다.
+    이 페이지는 우리 서버에 취소를 알려 주문 상태를 CANCELED 로 바꿉니다.
+  -->
+  <header class="site-header">
+    <span class="brand">🛵 PARTNER 배달앱</span>
+    <nav><a href="/external/simulator">다시 주문하기</a></nav>
+  </header>
+
+  <main class="container narrow">
+    <section class="card status-canceled">
+      <div class="result-head">
+        <div class="result-icon">!</div>
+        <h2>결제가 취소되었습니다</h2>
+        <p id="resultDesc">우리 서버에 취소를 알리는 중입니다.</p>
+      </div>
+      <p class="hint">우리 서버 응답</p>
+      <div class="sim-result"><pre id="rResponse">-</pre></div>
+      <div class="result-actions">
+        <a class="btn btn-primary" href="/external/simulator">다시 주문하기</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 결제수단별 취소 알림 API
+    var CANCEL_API_URL = {
+      KAKAOPAY: '/api/external/kakaopay/cancel',
+      TOSSPAY: '/api/external/tosspay/cancel'
+    };
+
+    $(document).ready(function() {
+      var params = new URLSearchParams(location.search);
+      var saved = JSON.parse(sessionStorage.getItem('externalOrder') || '{}');
+      var orderId = params.get('orderId') || saved.orderId;
+      var url = CANCEL_API_URL[saved.payMethod];
+
+      if (!orderId || !url) {
+        $('#resultDesc').text('취소할 주문 정보가 없습니다.');
+        return;
+      }
+
+      $.ajax({
+        url: url,
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ orderId: orderId }),
+        dataType: 'json',
+        success: function(res) {
+          $('#resultDesc').text('주문 ' + res.orderId + ' 상태: ' + res.status);
+          $('#rResponse').text(JSON.stringify(res, null, 2));
+        },
+        error: function(xhr) {
+          var msg = (xhr.responseJSON && xhr.responseJSON.message) || '우리 서버 호출 실패';
+          $('#resultDesc').text(msg);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
